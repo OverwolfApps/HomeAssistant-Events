@@ -1047,10 +1047,30 @@ class BackgroundController {
         if (this._config.isValid() == false) {
             return;
         }
+        const unionFeatures = Array.from(new Set([
+            ...(consts_1.interestingFeatures[gameId] || []),
+            "gep_internal", "game_info", "match_info", "summoner_info", "gameMode", "teams", "gold", "minions", 
+            "matchState", "level", "kill", "death", "respawn", "abilities", "counters", "live_client_data", 
+            "heal", "damage", "jungle_camps", "team_frames", "chat", "announcer", "panel_location", "party", 
+            "roster", "game_state_changed", "match_ended", "assist", "cs", "hero_attributes_skilled", 
+            "hero_ability_skilled", "hero_ability_used", "me", "game", "match_state_changed", "clock_time_changed", 
+            "game_state", "mods", "collection", "scene_state", "decks", "match", "arena", "stats", 
+            "teamGoal", "opposingTeamGoal", "training", "defuser", "game_flow", "champ_select", "lobby_info", 
+            "end_game", "lcu_info", "rank", "location", "team", "phase", "map", "revived", "killer", 
+            "victimName", "items", "killed", "player", "feed", "connection", "portal", "augments", 
+            "match_summary", "kill_feed", "inventory", "localization", "carousel", "bench", "board", 
+            "store", "game_client_data", "match_start", "match_end", "headshot", "team_round_win", 
+            "bomb_planted", "bomb_change", "reloading", "fired", "weapon_change", "weapon_acquired", 
+            "info", "player_activity_change", "team_set", "replay", "mvp", "scoreboard", "daytime_changed", 
+            "ward_purchase_cooldown_changed", "hero_leveled_up", "hero_respawned", "hero_buyback_info_changed", 
+            "hero_boughtback", "hero_health_mana_info", "hero_status_effect_changed", "hero_ability_cooldown_changed", 
+            "hero_ability_changed", "hero_item_cooldown_changed", "hero_item_changed", "hero_item_used", 
+            "hero_item_consumed", "hero_item_charged", "hero_pool", "match_detected", "revive"
+        ]));
         this._gameEventHelper = new overwolf_api_ts_1.OWGamesEvents({
             onInfoUpdates: this.publishInfo.bind(this),
             onNewEvents: this.publishEvent.bind(this),
-        }, consts_1.interestingFeatures[gameId]);
+        }, unionFeatures);
         this._gameEventHelper.start();
         this._publisher.start();
         this._currentGameId = gameId;
