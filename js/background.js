@@ -123,7 +123,7 @@ class OWGamesEvents {
             result = await new Promise(resolve => {
                 overwolf.games.events.setRequiredFeatures(this._requiredFeatures, resolve);
             });
-            if (result.status === 'success') {
+            if (result && (result.success || result.status === 'success')) {
                 console.log('setRequiredFeatures(): success: ' + JSON.stringify(result, null, 2));
                 return (result.supportedFeatures.length > 0);
             }
@@ -146,9 +146,9 @@ class OWGamesEvents {
         console.log(`[ow-game-events] START`);
         this.registerEvents();
         await this.setRequiredFeatures();
-        const { res, status } = await this.getInfo();
-        if (res && status === 'success') {
-            this.onInfoUpdates({ info: res });
+        const result = await this.getInfo();
+        if (result && result.res && (result.success || result.status === 'success')) {
+            this.onInfoUpdates({ info: result.res });
         }
     }
     stop() {
@@ -353,7 +353,7 @@ class OWWindow {
     obtain() {
         return new Promise((resolve, reject) => {
             const cb = res => {
-                if (res && res.status === "success" && res.window && res.window.id) {
+                if (res && (res.success || res.status === "success") && res.window && res.window.id) {
                     this._id = res.window.id;
                     if (!this._name) {
                         this._name = res.window.name;
@@ -450,6 +450,7 @@ exports.Timer = Timer;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.windowNames = exports.interestingFeatures = void 0;
 const interestingFeatures = {
+    27860: ["gep_internal", "match_info", "game_info"],
     765: ["gep_internal", "game_info"],
     4688: ["gep_internal", "game_info", "match_info"],
     5426: [
