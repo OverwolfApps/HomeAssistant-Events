@@ -1000,6 +1000,14 @@ class Desktop extends AppWindow_1.AppWindow {
         const formSuccessElement = document.getElementById("form_success");
         webhookUrlElement.value = this._config.getWebhookUrl();
         throttleElement.value = this._config.getThrottle().toLocaleString();
+
+        overwolf.windows.onMessage.addListener((message) => {
+            if (message && message.id === 'settings-changed') {
+                webhookUrlElement.value = this._config.getWebhookUrl();
+                throttleElement.value = this._config.getThrottle().toLocaleString();
+            }
+        });
+
         saveButtonElement.onclick = (e) => {
             formSuccessElement.classList.remove("show");
             formErrorElement.classList.remove("show");
@@ -1018,6 +1026,13 @@ class Desktop extends AppWindow_1.AppWindow {
             }
             else {
                 formSuccessElement.classList.add("show");
+                // Send settings update via the background page's WebSocket connection
+                const bg = overwolf.windows.getMainWindow();
+                if (bg && bg.smWs && bg.smWs.readyState === WebSocket.OPEN) {
+                  const vals = { webhook_url: webhookUrlElement.value, throttle: parseInt(throttleElement.value, 10) };
+                  console.log('[HomeAssistant-Events] UI sending WS set event to update settings:', vals);
+                  bg.smWs.send(JSON.stringify({ event: 'set', app: 'HomeAssistant Game Events', values: vals }));
+                }
             }
             return false;
         };

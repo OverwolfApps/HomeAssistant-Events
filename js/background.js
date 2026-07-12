@@ -1072,14 +1072,18 @@ class BackgroundController {
             onInfoUpdates: this.publishInfo.bind(this),
             onNewEvents: this.publishEvent.bind(this),
         }, unionFeatures);
-        this._gameEventHelper.start();
         this._publisher.start();
         this._currentGameId = gameId;
         this._currentGameName = gameName;
         this._currentGameShortName = gameShortName;
+        this._publisher.push("game_start", gameId, gameName, gameShortName, { status: "started" });
+        this._publisher.eventuallySend();
+        this._gameEventHelper.start();
         this._eventBus.trigger("log", "APP: Game event listener started for title: " + gameName);
     }
     stopListening(e) {
+        this._publisher.push("game_stop", this._currentGameId, this._currentGameName, this._currentGameShortName, e);
+        this._publisher.eventuallySend();
         this._gameEventHelper.stop();
         this._publisher.stop();
         this._gameEventHelper = null;
@@ -1113,6 +1117,68 @@ class BackgroundController {
     }
 }
 BackgroundController._instance = null;
+
+// Registration now done via WebSocket register event on connect
+function connectToSettingsManager() {
+  const appName = 'HomeAssistant Game Events';
+  let smWs = null;
+  const _connect = () => {
+    try {
+      smWs = new WebSocket('ws://127.0.0.1:60236');
+      smWs.onopen = () => {
+        console.log('[HomeAssistant-Events] Connected to Settings Manager WebSocket.');
+        smWs.send(JSON.stringify({ event: 'register', app: appName, icon: 'icons/IconMouseOver.png', settings: [
+          { key: 'webhook_url', label: 'HomeAssistant Webhook URL', description: 'The webhook URL of your HomeAssistant automation trigger.', type: 'text', category: 'General', default: '' },
+          { key: 'throttle', label: 'Throttle (ms)', description: 'Minimum delay between event updates sent to HomeAssistant.', type: 'number', category: 'General', default: 500 }
+        ] }));
+        window.smWs = smWs; // expose for desktop.js
+      };
+      smWs.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data && data.event === 'settings-changed' && data.app === appName) {
+            console.log('[HomeAssistant-Events] WS Settings update received:', JSON.stringify(data.values));
+            applySettingsUpdate(data.values);
+          }
+        } catch (e) {
+          console.error('[HomeAssistant-Events] Error parsing WS message:', e);
+        }
+      };
+      smWs.onclose = () => {
+        console.warn('[HomeAssistant-Events] Settings Manager WS disconnected. Reconnecting in 5s...');
+        window.smWs = null;
+        setTimeout(_connect, 5000);
+      };
+      smWs.onerror = () => {
+        if (smWs) smWs.close();
+      };
+    } catch (err) {
+      console.error('[HomeAssistant-Events] failed to connect to Settings Manager WS:', err);
+      setTimeout(_connect, 5000);
+    }
+  };
+  _connect();
+}
+
+function applySettingsUpdate(vals) {
+  if (!vals) return;
+  const updated = {};
+  if (vals.webhook_url !== undefined) updated.webhook_url = vals.webhook_url;
+  if (vals.throttle !== undefined) updated.throttle = parseInt(vals.throttle, 10);
+  if (Object.keys(updated).length > 0) {
+    const config = config_1.Config.instance();
+    const oldWebhook = config.getWebhookUrl();
+    const oldThrottle = config.getThrottle();
+    const currentWebhook = updated.webhook_url !== undefined ? updated.webhook_url : oldWebhook;
+    const currentThrottle = updated.throttle !== undefined ? updated.throttle : oldThrottle;
+    if (currentWebhook !== oldWebhook || currentThrottle !== oldThrottle) {
+      config.save(currentWebhook, currentThrottle);
+      overwolf.windows.sendMessage('desktop', 'settings-changed', {}, () => {});
+    }
+  }
+}
+
+connectToSettingsManager();
 BackgroundController.instance().run();
 
 })();
